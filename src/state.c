@@ -640,8 +640,13 @@ void load_state(void *state){
     z2_ActionLabelUpdate(&z2_game.hud_ctx, z2_game.hud_ctx.action, 0);
     z2_ActionLabelUpdate(&z2_game.hud_ctx, z2_game.hud_ctx.action, 1);
 
-    /* load current day clock texture */
-    uint32_t vrom = z2_file_table[z2_clock_face_days].vrom_start + (z2_file.day == 0 ? 0 : z2_file.day - 1) * 0x510;
+    /* load current day clock texture.  only days 1-3 have one; like the game (Interface_NewDay),
+       use the first day's texture for any other day, so day 0 / day 4 states don't read past the file */
+    int day_idx = z2_file.day - 1;
+    if(day_idx < 0 || day_idx >= 3) {
+        day_idx = 0;
+    }
+    uint32_t vrom = z2_file_table[z2_clock_face_days].vrom_start + day_idx * 0x510;
     void *ram = (char*)z2_game.hud_ctx.do_action_static + 0x780;
     zu_file_load(vrom, ram, 0x510);
 
