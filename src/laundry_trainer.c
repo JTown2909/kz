@@ -20,12 +20,28 @@ static bool at_start(laundry_sample_t s) {
            angle_error >= -0x20 && angle_error <= 0x20;
 }
 
+static laundry_feedback_t unresolved_result(laundry_trainer_t *t) {
+    if(t->a_bad || t->dr_bad) return t->feedback;
+    if(t->phase == WALKING) return LP_A_MISSING;
+    if(!t->dr_seen) return LP_DR_MISSING;
+    return LP_NO_CLIP;
+}
+
 void laundry_trainer_reset(laundry_trainer_t *t) {
     *t = (laundry_trainer_t){0};
     t->feedback = LP_FIND_START;
 }
 
+static void rearm(laundry_trainer_t *t) {
+    laundry_feedback_t last_feedback = t->last_feedback;
+    bool last_valid = t->last_valid;
+    laundry_trainer_reset(t);
+    t->last_feedback = last_feedback;
+    t->last_valid = last_valid;
+}
+
 void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
+    const bool was_finished = t->phase == FINISHED;
     const bool up = s.stick_y >= 65 && s.stick_x >= -12 && s.stick_x <= 12;
     const bool dr = s.stick_x >= 50 && s.stick_y <= -50;
     const bool a_pressed = s.a && !t->a_was_down;
@@ -33,8 +49,19 @@ void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
     /* The reference video's HUD shows the position before the next input frame. */
     const laundry_sample_t before = t->have_previous ? t->previous : s;
 
-    if(t->phase == FINISHED && t->away_since_result && at_start(s)) {
-        laundry_trainer_reset(t);
+    /* Loading the starting savestate ends an unfinished attempt immediately. */
+    if((t->phase == WALKING || t->phase == SPINNING) && at_start(s) &&
+       t->have_previous &&
+       (difference(t->previous.x, s.x) > 1.0f ||
+        difference(t->previous.z, s.z) > 1.0f)) {
+        t->last_feedback = unresolved_result(t);
+        t->last_valid = true;
+        rearm(t);
+    }
+
+    if(t->phase == FINISHED && at_start(s) &&
+       (t->away_since_result || (up && !t->up_was_down && !s.a && !dr))) {
+        rearm(t);
     }
 
     if(t->phase == FINDING) {
@@ -66,7 +93,8 @@ void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
         }
     } else if(t->phase == WALKING || t->phase == SPINNING) {
         if(t->frames < 255) t->frames++;
-        if(s.x < -1438.0f && s.z > 430.0f) {
+        /* The wall approach is not the clip; require Link to emerge beyond it. */
+        if(s.x < -1475.0f && s.y < -55.0f && s.z < 430.0f) {
             t->phase = FINISHED;
             t->feedback = LP_CLIPPED;
         } else {
@@ -79,7 +107,7 @@ void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
                     if(!t->dr_bad) t->feedback = LP_A_LATE;
                     t->a_bad = true;
                 } else if(difference(before.x, -1436.16f) > 0.5f) {
-                    if(!t->dr_bad) t->feedback = LP_PATH_OFF;
+                    if(!t->dr_bad) t->feedback = LP_A_PATH_OFF;
                     t->a_bad = true;
                 } else if(!t->dr_bad) {
                     t->feedback = LP_TIMING_OK;
@@ -89,6 +117,7 @@ void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
             }
 
             if(dr_started) {
+                t->dr_seen = true;
                 if(t->phase != SPINNING || before.z < DR_Z - 1.5f) {
                     t->feedback = LP_DR_EARLY;
                     t->dr_bad = true;
@@ -96,25 +125,28 @@ void laundry_trainer_step(laundry_trainer_t *t, laundry_sample_t s) {
                     t->feedback = LP_DR_LATE;
                     t->dr_bad = true;
                 } else if(difference(before.x, -1432.62f) > 1.0f) {
-                    t->feedback = LP_PATH_OFF;
+                    t->feedback = LP_DR_PATH_OFF;
                     t->dr_bad = true;
                 } else if(!t->a_bad) {
                     t->feedback = LP_TIMING_OK;
                 }
             }
-            if(t->frames > 45 || s.z > 455.0f) {
-                bool no_a = t->phase == WALKING;
+            if(t->frames > 120) {
+                laundry_feedback_t result = unresolved_result(t);
                 t->phase = FINISHED;
-                if(no_a && !t->dr_bad) t->feedback = LP_A_LATE;
-                else if(!t->a_bad && !t->dr_bad && t->feedback == LP_TIMING_OK)
-                    t->feedback = LP_NO_CLIP;
+                t->feedback = result;
             }
         }
     }
 
     if(t->phase == FINISHED && !at_start(s)) t->away_since_result = true;
+    if(t->phase == FINISHED && !was_finished) {
+        t->last_feedback = t->feedback;
+        t->last_valid = true;
+    }
     t->previous = s;
     t->have_previous = true;
     t->a_was_down = s.a;
     t->dr_was_down = dr;
+    t->up_was_down = up;
 }

@@ -7,6 +7,28 @@
 static bool laundry_enabled;
 static laundry_trainer_t laundry;
 
+static const char *laundry_message(laundry_feedback_t feedback, uint32_t *color) {
+    *color = DEFAULT_COLOR;
+    switch(feedback) {
+    case LP_FIND_START: return "go to final laundry spot";
+    case LP_FIX_POSITION: *color = COLOR_RED; return "fix x / y / z first";
+    case LP_FIX_ANGLE: *color = COLOR_RED; return "fix facing: 0400";
+    case LP_READY: *color = COLOR_GREEN; return "ready: hold up";
+    case LP_WALKING: return "up: press a at z 389.66";
+    case LP_A_EARLY: *color = COLOR_RED; return "a spin was early";
+    case LP_A_LATE: *color = COLOR_RED; return "a spin was late";
+    case LP_DR_EARLY: *color = COLOR_RED; return "down-right was early";
+    case LP_DR_LATE: *color = COLOR_RED; return "down-right was late";
+    case LP_A_PATH_OFF: *color = COLOR_RED; return "x path off at a spin";
+    case LP_DR_PATH_OFF: *color = COLOR_RED; return "x path off at down-right";
+    case LP_TIMING_OK: *color = COLOR_GREEN; return "timing matched; checking clip";
+    case LP_CLIPPED: *color = COLOR_GREEN; return "clip! inputs correct";
+    case LP_A_MISSING: *color = COLOR_RED; return "a spin was not pressed";
+    case LP_DR_MISSING: *color = COLOR_RED; return "down-right was not held";
+    default: *color = COLOR_RED; return "timing matched; wall not cleared";
+    }
+}
+
 static int laundry_toggle(event_handler_t *handler, menu_event_t event,
                           void **event_data) {
     (void)event_data;
@@ -49,27 +71,17 @@ void trainers_update(bool game_advanced) {
         laundry_trainer_step(&laundry, sample);
     }
 
-    const char *message;
-    uint32_t color = DEFAULT_COLOR;
-    switch(laundry.feedback) {
-    case LP_FIND_START: message = "go to final laundry spot"; break;
-    case LP_FIX_POSITION: message = "fix x / y / z first"; color = COLOR_RED; break;
-    case LP_FIX_ANGLE: message = "fix facing: 0400"; color = COLOR_RED; break;
-    case LP_READY: message = "ready: hold up"; color = COLOR_GREEN; break;
-    case LP_WALKING: message = "up: press a at z 389.66"; break;
-    case LP_A_EARLY: message = "a spin was early"; color = COLOR_RED; break;
-    case LP_A_LATE: message = "a spin was late"; color = COLOR_RED; break;
-    case LP_DR_EARLY: message = "down-right was early"; color = COLOR_RED; break;
-    case LP_DR_LATE: message = "down-right was late"; color = COLOR_RED; break;
-    case LP_PATH_OFF: message = "path drifted from reference"; color = COLOR_RED; break;
-    case LP_TIMING_OK: message = "timing matched; checking clip"; color = COLOR_GREEN; break;
-    case LP_CLIPPED: message = "clip! inputs correct"; color = COLOR_GREEN; break;
-    default: message = "inputs matched, no clip"; color = COLOR_RED; break;
-    }
+    uint32_t color;
+    const char *message = laundry_message(laundry.feedback, &color);
     gfx_printf_color(8, 54, color, "laundry trainer");
     gfx_printf_color(8, 66, color, "%s", message);
+    if(laundry.last_valid) {
+        uint32_t last_color;
+        const char *last = laundry_message(laundry.last_feedback, &last_color);
+        gfx_printf_color(8, 78, last_color, "last: %s", last);
+    }
     if(laundry.feedback == LP_FIX_POSITION || laundry.feedback == LP_FIX_ANGLE ||
        laundry.feedback == LP_READY) {
-        gfx_printf(8, 78, "x -1437.22 z 380.727 a 0400");
+        gfx_printf(8, 90, "x -1437.22 z 380.727 a 0400");
     }
 }

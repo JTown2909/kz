@@ -13,9 +13,12 @@ The recording shows A being pressed when the prior game frame ended near
 X `-1436.16`, Z `389.664`, and down-right starting when the prior frame
 ended near X `-1432.62`, Z `419.454`. The tolerance is narrower than one
 movement frame. The trainer reports A early or late, down-right early or
-late, or a path that drifted from the reference. It reports success only
-when Link actually reaches the clipped side of the wall (X < `-1438`,
-Z > `430`). If input timing matches but Link does not clip, it says so.
+late, missed presses, or where the X path drifted from the reference.
+It reports success only after Link clears the wall and reaches the far
+side (X < `-1475`, Y < `-55`, Z < `430`). Reaching the wall alone is not
+a success. If input timing matches but Link does not clear the wall, it
+says so. The previous attempt's result remains visible after loading the
+starting state, so quick retries do not erase the explanation.
 
 These checks describe this recorded finish. Other laundry pool setups and
 different final stick sequences need their own reference trace.
