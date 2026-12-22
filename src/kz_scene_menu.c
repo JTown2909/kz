@@ -122,6 +122,15 @@ static int hide_actors_onactivate(event_handler_t *handler, menu_event_t event, 
     return 1;
 }
 
+static int clip_trainer_event(event_handler_t *handler, menu_event_t event, void **event_data){
+    if(event == MENU_EVENT_ACTIVATE){
+        kz.clip_trainer = !kz.clip_trainer;
+    }else if(event == MENU_EVENT_UPDATE){
+        menu_checkbox_set(handler->subscriber, kz.clip_trainer);
+    }
+    return 1;
+}
+
 static int hide_room_onactivate(event_handler_t *handler, menu_event_t event, void **event_data){
     kz.hide_room = !kz.hide_room;
     return 1;
@@ -278,6 +287,9 @@ menu_t *create_scene_menu(void){
     item->color = COLOR_FADED;
 
     menu_button_add(&scene, 0, 5, "unload room", unload_room_onactivate, NULL);
+    item = menu_checkbox_add(&scene, 0, 7);
+    menu_item_register_event(item, MENU_EVENT_ACTIVATE | MENU_EVENT_UPDATE, clip_trainer_event, NULL);
+    menu_label_add(&scene, 2, 7, "chest clip trainer");
     menu_button_add(&scene, 0, 6, "load room", load_room_onactivate, NULL);
     item = menu_number_input_add(&scene, 13, 6, 10, 2);
     menu_item_register_event(item, MENU_EVENT_NUMBER, menu_number_word_event, &room_idx);

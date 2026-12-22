@@ -5,6 +5,7 @@
 #include <math.h>
 #include "kz.h"
 #include "ovl.h"
+#include "clip_trainer.h"
 #include "timers.h"
 #include "collision_view.h"
 #include "scenes.h"
@@ -472,6 +473,9 @@ static void kz_main(void) {
         }
     }
 
+    clip_trainer_update();
+    clip_trainer_draw();
+
     /* print macro status */
     if(macro_mode() == MACRO_RECORDING) {
         gfx_printf_color(Z2_SCREEN_WIDTH - 100, 44, 0xFF4040FF, "rec %d", (int)macro_frame());
@@ -629,6 +633,7 @@ static void init(void) {
     kz.hitbox_view_status = COL_VIEW_INACTIVE;
     kz.hide_actors = 0;
     kz.hide_room = 0;
+    kz.clip_trainer = 1;
 
     list_init(&kz.watches, sizeof(watch_t));
 
