@@ -20,6 +20,7 @@
 #include "sys.h"
 #include "state.h"
 #include "macro.h"
+#include "trainers.h"
 #include "mem.h"
 #include "printf.h"
 #include "vc.h"
@@ -51,7 +52,7 @@ static void cpu_counter(void){
     count = new_count;
 }
 
-static void kz_main(void) {
+static void kz_main(bool game_advanced) {
     cpu_counter();
     gfx_begin();
 
@@ -91,6 +92,7 @@ static void kz_main(void) {
     }
 
     zu_disp_ptr_save(&kz.disp_p);
+    trainers_update(game_advanced);
 
     /* input display */
     {
@@ -654,9 +656,10 @@ static void init(void) {
     menu_submenu_add(&kz.main_menu, 0, 2, "cheats", create_cheats_menu());
     menu_submenu_add(&kz.main_menu, 0, 3, "scene", create_scene_menu());
 
-#define Y 6
+#define Y 7
     menu_submenu_add(&kz.main_menu, 0, 4, "states", create_states_menu());
     menu_submenu_add(&kz.main_menu, 0, 5, "macro", create_macro_menu());
+    menu_submenu_add(&kz.main_menu, 0, 6, "trainers", create_trainers_menu());
     menu_submenu_add(&kz.main_menu, 0, Y, "watches", create_watches_menu());
     menu_submenu_lazy_add(&kz.main_menu, 0, Y + 1, "inventory", create_inventory_menu, NULL);
     menu_submenu_add(&kz.main_menu, 0, Y + 2, "equips", create_equips_menu());
@@ -822,8 +825,9 @@ int main() {
     if(!kz.ready){
         init();
     }
+    bool game_advanced = kz.pending_frames != 0;
     game_state_main();
-    kz_main();
+    kz_main(game_advanced);
     return 0;
 }
 
