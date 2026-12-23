@@ -23,6 +23,7 @@
 #define CT_CLIPPED_Z    860.f                   /* behind the counter */
 #define CT_RESULT_WAIT  40                      /* frames to see if the clip happened */
 #define CT_NEAR         30.f                    /* how close to the spot the setup is checked */
+#define CT_POS_OK       0.001f                  /* the clip takes ~0.01; a state can differ by less than 0.0001 */
 
 enum ct_state {
     CT_IDLE,
@@ -62,6 +63,12 @@ static _Bool ct_near(float x, float z) {
     return dx > -CT_NEAR && dx < CT_NEAR && dz > -CT_NEAR && dz < CT_NEAR;
 }
 
+static _Bool ct_pos_ok(float x, float z) {
+    float dx = x - CT_X;
+    float dz = z - CT_Z;
+    return dx > -CT_POS_OK && dx < CT_POS_OK && dz > -CT_POS_OK && dz < CT_POS_OK;
+}
+
 static _Bool ct_z_held(void) {
     return (z2_game.common.input[0].raw.pad & BUTTON_Z) != 0;
 }
@@ -72,7 +79,7 @@ static uint16_t ct_want_facing(_Bool z_held) {
 }
 
 static _Bool ct_setup_exact(void) {
-    return ct.start_x == CT_X && ct.start_z == CT_Z && ct.start_facing == ct_want_facing(ct.z_held)
+    return ct_pos_ok(ct.start_x, ct.start_z) && ct.start_facing == ct_want_facing(ct.z_held)
            && ct.walk_angle == CT_WALK_ANGLE && ct.z_held;
 }
 
@@ -95,6 +102,14 @@ void clip_trainer_update(void) {
     float z = link->pos_2.z;
     float speed = link->xz_speed;
     uint16_t facing = link->rot_2.y;
+
+    /*
+    * standing still at the setup spot (e.g. a state was just loaded): ready for a new attempt,
+    * whatever the last one was doing
+    */
+    if(ct.have_prev && ct.state != CT_IDLE && speed == 0.f && ct.prev_speed == 0.f && ct_near(x, z)) {
+        ct.state = CT_IDLE;
+    }
 
     if(ct.have_prev) {
         switch(ct.state) {
@@ -157,9 +172,9 @@ void clip_trainer_update(void) {
 }
 
 static void ct_print_setup(int y, float x, float z, uint16_t facing, _Bool z_held) {
-    _Bool pos_ok = x == CT_X && z == CT_Z;
+    _Bool pos_ok = ct_pos_ok(x, z);
     uint16_t want = ct_want_facing(z_held);
-    gfx_printf_color(16, y, pos_ok ? COLOR_GREEN : COLOR_RED, "pos x %+.4f z %+.4f", x - CT_X, z - CT_Z);
+    gfx_printf_color(16, y, pos_ok ? COLOR_GREEN : COLOR_RED, "pos x %+.5f z %+.5f", x - CT_X, z - CT_Z);
     gfx_printf_color(16, y + 10, facing == want ? COLOR_GREEN : COLOR_RED, "facing %04X (want %04X%s)",
                      facing, want, z_held ? " with z" : "");
 }
